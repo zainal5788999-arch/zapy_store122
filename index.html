@@ -6,6 +6,7 @@
     <title>Zapy Store - Belanja Gemas & Lengkap</title>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/html5-qrcode"></script>
     
     <style>
         :root {
@@ -28,6 +29,7 @@
             background-attachment: fixed;
             color: var(--text-color);
             min-height: 100vh;
+            overflow-x: hidden;
         }
 
         h1, h2, h3, .brand-name {
@@ -101,6 +103,7 @@
             max-width: 1200px;
             margin: 20px auto;
             padding: 0 20px;
+            transition: margin-right 0.3s ease;
         }
 
         /* --- BANNER ANIMASI (Ala Shopee) --- */
@@ -322,6 +325,62 @@
             border-radius: 12px;
             margin-bottom: 10px;
         }
+
+        /* ================= SEKSI TAMBAHAN FITUR BARU ================= */
+        /* --- SLIDE-OUT SIDEBAR KERANJANG --- */
+        .cart-sidebar {
+            position: fixed;
+            top: 0;
+            right: -360px;
+            width: 350px;
+            height: 100%;
+            background: white;
+            box-shadow: -5px 0 25px rgba(0,0,0,0.15);
+            z-index: 999;
+            transition: right 0.3s cubic-bezier(0.075, 0.82, 0.165, 1);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            border-top-left-radius: 25px;
+            border-bottom-left-radius: 25px;
+        }
+
+        .cart-sidebar.open {
+            right: 0;
+        }
+
+        .cart-sidebar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .cart-sidebar-body {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 15px;
+        }
+
+        /* --- CAMERA SCANNER BOX --- */
+        #scannerContainer {
+            background: white;
+            border: 3px dashed var(--pink-dark);
+            border-radius: 20px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: none;
+            text-align: center;
+            position: relative;
+        }
+
+        #interactiveReader {
+            width: 100%;
+            max-width: 320px;
+            margin: 0 auto;
+            border-radius: 15px;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body>
@@ -332,7 +391,10 @@
             <span class="brand-name" style="font-size: 1.8rem;">Zapy Store</span>
         </div>
         <div class="nav-buttons">
-            <button class="btn-nav" onclick="openModal('cartModal')">
+            <button class="btn-nav" style="border-color: #9c88ff; color: #9c88ff;" onclick="toggleBarcodeScanner()">
+                <i class="fa-solid fa-barcode"></i> Scan Barcode
+            </button>
+            <button class="btn-nav" onclick="toggleSidebarCart()">
                 <i class="fa-solid fa-cart-shopping"></i> Keranjang
                 <span class="cart-badge" id="cartCount">0</span>
             </button>
@@ -342,7 +404,14 @@
         </div>
     </header>
 
-    <div class="container">
+    <div class="container" id="mainContainer">
+        <div id="scannerContainer">
+            <span class="close-modal" onclick="toggleBarcodeScanner()">&times;</span>
+            <h3 style="margin-bottom: 10px;"><i class="fa-solid fa-camera"></i> Arahkan Barcode ke Kamera</h3>
+            <div id="interactiveReader"></div>
+            <p style="font-size: 0.85rem; color:#666; margin-top:10px;">ID Barcode produk disesuaikan dengan ID angka (1-10) di list admin.</p>
+        </div>
+
         <div class="promo-banner">
             <h2>✨ PROMO UNYU BULAN INI ✨</h2>
             <p>Belanja Sembako & Camilan Jadi Lebih Happy dengan Diskon Instan s.d 50%!</p>
@@ -355,25 +424,38 @@
             <button class="cat-btn" onclick="filterCategory('minuman')">🧃 Minuman</button>
         </div>
 
-        <div class="product-grid" id="productGrid">
-            </div>
+        <div class="product-grid" id="productGrid"></div>
+    </div>
+
+    <div class="cart-sidebar" id="sidebarCart">
+        <div class="cart-sidebar-header">
+            <h3>🛒 Keranjang Kamu</h3>
+            <span class="close-modal" style="position: static;" onclick="toggleSidebarCart()">&times;</span>
+        </div>
+        <hr style="margin-bottom: 15px; border: 1px solid var(--pink-pastel);">
+        <div class="cart-sidebar-body" id="sidebarCartItemsContainer"></div>
+        <div style="font-weight: bold; font-size: 1.2rem; text-align: right; margin-bottom: 15px;">
+            Total: <span id="sidebarCartTotal" style="color: #FF4757;">Rp 0</span>
+        </div>
+        <button class="btn-add-cart" style="padding: 12px;" onclick="openModal('cartModal'); toggleSidebarCart();">
+            🎉 Selesai Belanja & Cetak Struk
+        </button>
     </div>
 
     <div class="modal-overlay" id="cartModal">
         <div class="modal-box">
             <span class="close-modal" onclick="closeModal('cartModal')">&times;</span>
-            <h3>🛒 Keranjang Belanjaanmu</h3>
+            <h3>🛒 Ringkasan Belanjaanmu</h3>
             <hr style="margin: 15px 0; border: 1px solid var(--pink-pastel);">
             
-            <div id="cartItemsContainer">
-                </div>
+            <div id="cartItemsContainer"></div>
 
             <div style="margin-top: 20px; text-align: right; font-weight: bold; font-size: 1.2rem;">
                 Total: <span id="cartTotal" style="color: #FF4757;">Rp 0</span>
             </div>
 
             <button class="btn-add-cart" style="margin-top: 20px; padding: 12px;" onclick="checkout()">
-                🎉 Selesai Belanja & Cetak Struk
+                🎉 Cetak Struk Sekarang
             </button>
 
             <div id="receiptSection" style="display: none;">
@@ -390,6 +472,41 @@
             <span class="close-modal" onclick="closeModal('adminModal')">&times;</span>
             <h3>🔐 Dashboard Manajemen Admin Zapy Store</h3>
             <p style="font-size: 0.9rem; color: #777; margin-bottom: 20px;">Pantau stok barang, tambah produk baru, dan atur penjualan.</p>
+
+            <div style="background: var(--blue-pastel); padding: 15px; border-radius: 15px; margin-bottom: 20px;">
+                <h4>✏️ Edit Produk yang Sudah Ada</h4>
+                <p style="font-size: 0.9rem; color: #555; margin-bottom: 10px;">Pilih barang dari tabel lalu ubah nama, stok, atau harga sesuai kebutuhan.</p>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                    <div class="form-group">
+                        <label>ID Produk</label>
+                        <input type="number" id="editProductId" placeholder="Isi ID barang yang ingin diedit" readonly>
+                    </div>
+                    <div class="form-group">
+                        <label>Nama Produk</label>
+                        <input type="text" id="editProductName" placeholder="Nama baru barang">
+                    </div>
+                    <div class="form-group">
+                        <label>Kategori</label>
+                        <select id="editProductCategory">
+                            <option value="sembako">Sembako</option>
+                            <option value="snack">Makanan Ringan</option>
+                            <option value="minuman">Minuman</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Harga (Rp)</label>
+                        <input type="number" id="editProductPrice" placeholder="Harga baru">
+                    </div>
+                    <div class="form-group">
+                        <label>Jumlah Stok</label>
+                        <input type="number" id="editProductStock" placeholder="Stok baru">
+                    </div>
+                </div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px;">
+                    <button class="btn-add-cart" style="background: var(--blue-dark);" onclick="saveEditedProduct()">💾 Simpan Perubahan</button>
+                    <button class="btn-add-cart" style="background: #ff4757;" onclick="resetEditForm()">↩️ Batal Edit</button>
+                </div>
+            </div>
 
             <div style="background: var(--blue-pastel); padding: 15px; border-radius: 15px; margin-bottom: 20px;">
                 <h4>✨ Tambah / Update Produk Toko</h4>
@@ -432,8 +549,7 @@
                             <th>Aksi</th>
                         </tr>
                     </thead>
-                    <tbody id="adminTableBody">
-                        </tbody>
+                    <tbody id="adminTableBody"></tbody>
                 </table>
             </div>
         </div>
@@ -456,6 +572,7 @@
         ];
 
         let cart = [];
+        let html5QrcodeScanner = null; // Handler scanner kamera
 
         // Inisialisasi Toko saat halaman di buka
         window.onload = function() {
@@ -496,10 +613,15 @@
             }
         }
 
-        // Tambah ke Keranjang Belanjaan
+        // Tambah ke Keranjang Belanjaan + OTOMATIS BUKA SLIDE SIDEBAR
         function addToCart(id) {
             let prod = products.find(p => p.id === id);
             
+            if (!prod) {
+                alert("Barcode produk tidak terdaftar di sistem warung! 😮");
+                return;
+            }
+
             if (prod.stock <= 0) {
                 alert("Yah, maaf banget barang ini sudah habis diserbu pelanggan! 😭");
                 return;
@@ -518,24 +640,35 @@
             }
 
             updateCartUI();
+            
+            // FITUR BARU: Otomatis Slide-out Terbuka saat item ditambahkan
+            document.getElementById('sidebarCart').classList.add('open');
+            adjustMainContainerLayout();
         }
 
-        // Update UI Keranjang Belanjaan
+        // Update UI Keranjang Belanjaan (Sinkron antara Slide-sidebar dan Modal Tengah)
         function updateCartUI() {
-            document.getElementById('cartCount').innerText = cart.reduce((acc, curr) => acc + curr.qty, 0);
+            const totalQty = cart.reduce((acc, curr) => acc + curr.qty, 0);
+            document.getElementById('cartCount').innerText = totalQty;
             
             const container = document.getElementById('cartItemsContainer');
+            const sidebarContainer = document.getElementById('sidebarCartItemsContainer');
+            
             container.innerHTML = "";
+            sidebarContainer.innerHTML = "";
             
             let total = 0;
             
             if (cart.length === 0) {
-                container.innerHTML = "<p style='text-align:center; color:#aaa; padding:20px;'>Keranjangmu kosong hiks.. Yuk isi dengan jajanan gemas! 🍡</p>";
+                let emptyTxt = "<p style='text-align:center; color:#aaa; padding:20px;'>Keranjangmu kosong hiks.. Yuk isi dengan jajanan gemas! 🍡</p>";
+                container.innerHTML = emptyTxt;
+                sidebarContainer.innerHTML = emptyTxt;
             } else {
                 cart.forEach((item, index) => {
                     let subtotal = item.price * item.qty;
                     total += subtotal;
-                    container.innerHTML += `
+                    
+                    let itemHtml = `
                         <div class="floating-cart-item">
                             <div>
                                 <b>${item.name}</b><br>
@@ -547,9 +680,14 @@
                             </div>
                         </div>
                     `;
+                    container.innerHTML += itemHtml;
+                    sidebarContainer.innerHTML += itemHtml;
                 });
             }
-            document.getElementById('cartTotal').innerText = "Rp " + total.toLocaleString('id-ID');
+            
+            let totalFormatted = "Rp " + total.toLocaleString('id-ID');
+            document.getElementById('cartTotal').innerText = totalFormatted;
+            document.getElementById('sidebarCartTotal').innerText = totalFormatted;
         }
 
         function changeQty(index, change) {
@@ -577,7 +715,7 @@
             // Kurangi stok asli database toko
             cart.forEach(item => {
                 let prod = products.find(p => p.id === item.id);
-                prod.stock -= item.qty;
+                if(prod) prod.stock -= item.qty;
             });
 
             // Bangun Template Struk Belanja Belakang Layar
@@ -635,12 +773,15 @@
             products.forEach(p => {
                 tableBody.innerHTML += `
                     <tr>
-                        <td><b>${p.name}</b></td>
+                        <td><b>${p.name}</b> (ID: ${p.id})</td>
                         <td><span style="background:#eee; padding:3px 8px; border-radius:10px;">${p.category}</span></td>
                         <td>Rp ${p.price.toLocaleString('id-ID')}</td>
                         <td style="color: ${p.stock < 10 ? 'red' : 'green'}; font-weight:bold;">${p.stock} Pcs</td>
                         <td>
-                            <button class="cat-btn" style="background:#ff4757; color:white; padding:4px 10px;" onclick="deleteProduct(${p.id})">Hapus</button>
+                            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                <button class="cat-btn" style="background:#74b9ff; color:white; padding:4px 10px;" onclick="startEditProduct(${p.id})">Edit</button>
+                                <button class="cat-btn" style="background:#ff4757; color:white; padding:4px 10px;" onclick="deleteProduct(${p.id})">Hapus</button>
+                            </div>
                         </td>
                     </tr>
                 `;
@@ -665,7 +806,7 @@
             if(category === "minuman") img = "🧃";
 
             let newProd = {
-                id: products.length + 1,
+                id: products.length > 0 ? Math.max(...products.map(p => p.id)) + 1 : 1,
                 name: name,
                 category: category,
                 price: price,
@@ -684,6 +825,56 @@
             alert("Hore! Barang baru berhasil di pajang di rak toko depan 🎉");
         }
 
+        function startEditProduct(id) {
+            const product = products.find(p => p.id === id);
+            if (!product) return;
+
+            document.getElementById('editProductId').value = product.id;
+            document.getElementById('editProductName').value = product.name;
+            document.getElementById('editProductCategory').value = product.category;
+            document.getElementById('editProductPrice').value = product.price;
+            document.getElementById('editProductStock').value = product.stock;
+
+            alert(`Mode edit aktif untuk: ${product.name}`);
+        }
+
+        function saveEditedProduct() {
+            const id = parseInt(document.getElementById('editProductId').value, 10);
+            const name = document.getElementById('editProductName').value.trim();
+            const category = document.getElementById('editProductCategory').value;
+            const price = parseInt(document.getElementById('editProductPrice').value, 10);
+            const stock = parseInt(document.getElementById('editProductStock').value, 10);
+
+            if (!id || !name || Number.isNaN(price) || Number.isNaN(stock)) {
+                alert("Lengkapi semua field edit sebelum menyimpan perubahan ya.");
+                return;
+            }
+
+            const product = products.find(p => p.id === id);
+            if (!product) {
+                alert("Barang yang ingin diedit tidak ditemukan.");
+                return;
+            }
+
+            product.name = name;
+            product.category = category;
+            product.price = price;
+            product.stock = stock;
+
+            renderProducts(products);
+            renderAdminTable();
+            resetEditForm();
+            alert("Perubahan data barang berhasil disimpan.");
+        }
+
+        function resetEditForm() {
+            document.getElementById('editProductId').value = "";
+            document.getElementById('editProductName').value = "";
+            document.getElementById('editProductCategory').value = "sembako";
+            document.getElementById('editProductPrice').value = "";
+            document.getElementById('editProductStock').value = "";
+        }
+
         function deleteProduct(id) {
             if(confirm("Apakah admin yakin ingin menarik barang ini dari peredaran toko?")) {
                 products = products.filter(p => p.id !== id);
@@ -697,10 +888,67 @@
             document.getElementById(id).style.display = "flex";
         }
 
+        // Opsi Close Modal Modifikasi
         function closeModal(id) {
             document.getElementById(id).style.display = "none";
             if(id === 'cartModal') {
                 document.getElementById('receiptSection').style.display = 'none';
+            }
+        }
+
+        /* ================= FITUR BARU: LOGIC CONTROLLER ================= */
+        
+        // Buka / Tutup Slide Sidebar Manual
+        function toggleSidebarCart() {
+            const sidebar = document.getElementById('sidebarCart');
+            sidebar.classList.toggle('open');
+            adjustMainContainerLayout();
+        }
+
+        // Memastikan tata letak container bergeser anggun saat sidebar terbuka di layar lebar
+        function adjustMainContainerLayout() {
+            const sidebar = document.getElementById('sidebarCart');
+            const container = document.getElementById('mainContainer');
+            if (sidebar.classList.contains('open') && window.innerWidth > 1200) {
+                container.style.marginRight = "370px";
+            } else {
+                container.style.marginRight = "auto";
+            }
+        }
+
+        // Jalankan / Berhentikan Scanner Barcode Kamera
+        function toggleBarcodeScanner() {
+            const scannerBox = document.getElementById('scannerContainer');
+            
+            if (scannerBox.style.display === "none" || scannerBox.style.display === "") {
+                scannerBox.style.display = "block";
+                
+                // Menyiapkan Scanner Kamera 
+                html5QrcodeScanner = new Html5QrcodeScanner("interactiveReader", { 
+                    fps: 10, 
+                    qrbox: { width: 250, height: 150 } 
+                }, false);
+                
+                html5QrcodeScanner.render((decodedText) => {
+                    // Jika barcode terdeteksi (Konversi ke tipe Number ID Barang)
+                    let targetId = parseInt(decodedText.trim());
+                    if(!isNaN(targetId)){
+                        addToCart(targetId);
+                    } else {
+                        // Mencoba scanning berdasarkan pencarian Nama jika text
+                        let foundProd = products.find(p => p.name.toLowerCase().includes(decodedText.toLowerCase()));
+                        if(foundProd) addToCart(foundProd.id);
+                        else alert("Hasil scan '" + decodedText + "' tidak cocok dengan produk manapun!");
+                    }
+                }, (error) => {
+                    // Callback silent saat mencari barcode di frame kamera
+                });
+            } else {
+                scannerBox.style.display = "none";
+                if(html5QrcodeScanner) {
+                    html5QrcodeScanner.clear().catch(err => console.log(err));
+                    html5QrcodeScanner = null;
+                }
             }
         }
     </script>
